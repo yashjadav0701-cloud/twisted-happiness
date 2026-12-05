@@ -44,7 +44,9 @@
       pushPrompted: 'twisted_happiness_push_prompted'
     }),
     MAX_CART_LINES: 15,
-    MAX_ITEM_QUANTITY: 20,
+    MAX_ITEM_QUANTITY: Number.MAX_SAFE_INTEGER, // No arbitrary 20-item cap; retain exact safe integer arithmetic.
+    PREP_UNITS_PER_DAY: 40, // Handmade production planning: one production-day capacity per 40 prep units.
+    PREP_UPPER_RANGE_FACTOR: 1.5, // Adds a realistic production buffer to the lower estimate.
     PRODUCT_PAGE_SIZE: 22
   });
 
@@ -283,7 +285,20 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     const view = url.searchParams.get('view');
     document.querySelectorAll('.spa-view').forEach(v => { v.style.display = 'none'; v.classList.remove('active'); });
 
-    if (path.startsWith('/product') || view === 'product' || path.startsWith('/share')) {
+    if ((path === '/cart' || view === 'cart') && window.matchMedia('(min-width: 721px)').matches) {
+      state.page = 'cart';
+      document.getElementById('view-desktop-cart').style.display = 'block';
+      document.body.dataset.page = 'cart';
+      document.title = 'Your Bag | Twisted Happiness';
+      syncCartPresentation();
+      renderCart();
+    } else if ((path === '/cart' || view === 'cart') && window.matchMedia('(max-width: 720px)').matches) {
+      state.page = 'catalog';
+      document.getElementById('view-home').style.display = 'block';
+      document.body.dataset.page = 'catalog';
+      initialiseCatalog();
+      requestAnimationFrame(() => openCart());
+    } else if (path.startsWith('/product') || view === 'product' || path.startsWith('/share')) {
       state.page = 'product';
       document.getElementById('view-product').style.display = 'block';
       document.body.dataset.page = 'product';
@@ -362,7 +377,10 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       
       document.querySelectorAll('.spa-view').forEach(v => { v.style.display = 'none'; v.classList.remove('active'); });
       
-      if (initPath.startsWith('/product') || initView === 'product' || initPath.startsWith('/share')) {
+      if ((initPath === '/cart' || initView === 'cart') && window.matchMedia('(min-width: 721px)').matches) {
+        document.getElementById('view-desktop-cart')?.style && (document.getElementById('view-desktop-cart').style.display = 'block');
+        document.body.dataset.page = 'cart';
+      } else if (initPath.startsWith('/product') || initView === 'product' || initPath.startsWith('/share')) {
         document.getElementById('view-product').style.display = 'block';
         document.body.dataset.page = 'product';
       } else if (initPath.startsWith('/checkout') || initView === 'checkout') {
@@ -778,7 +796,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
           isCollage = true;
         } else {
           const wrapper = scrollBtn.closest('.hc-highlights, .related-section');
-          container = wrapper ? wrapper.querySelector('.hc-product-grid, #related-grid') : null;
+          container = wrapper ? wrapper.querySelector('.hc-product-grid, #related-grid, .cart-recommendation-grid') : null;
         }
         if (container) {
           // If collage, scroll exactly 100% to snap perfectly to the next group.
@@ -2092,22 +2110,25 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   function productCard(product, layoutClass = '') {
     const discount = product.fake_price > product.actual_price ? Math.round((1 - product.actual_price / product.fake_price) * 100) : 0;
     const isCanvas = isCanvasProduct(product);
-    // Removed static revealedClass so the bi-directional IntersectionObserver always triggers the entrance
+    const actionLabel = isCanvas ? 'Choose size' : 'Add to bag';
+    const actionIcon = isCanvas
+      ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+      : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 13H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+    // Preserve the original reveal observer and route animations. The action is deliberately
+    // in the card body so it is visible and easy to tap without covering product photography.
     return `<article class="product-card ${layoutClass}" data-product-id="${Utils.escapeHTML(product.id)}">
       <div class="product-card__image-container">
         <a class="product-card__image img-loading-wrap" href="${Utils.escapeHTML(productURL(product))}" aria-label="View ${Utils.escapeHTML(product.title)}">
           <img src="${Utils.escapeHTML(product.images[0] || '/assets/th_logo.svg?v=mufjomt7')}" alt="${Utils.escapeHTML(product.title)}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('is-loaded')">
           ${product.sub_category ? `<span class="product-card__badge">${Utils.escapeHTML(product.sub_category)}</span>` : ''}
         </a>
-        <button type="button" class="quick-add-btn pop-click" data-card-action="${isCanvas ? 'choose' : 'add'}" aria-label="${isCanvas ? 'Choose size' : 'Quick add'}">
-          ${isCanvas 
-            ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>' 
-            : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/><path d="M12 10v4"/><path d="M10 12h4"/></svg>'}
-        </button>
       </div>
       <div class="product-card__body">
         <h3><a href="${Utils.escapeHTML(productURL(product))}">${Utils.escapeHTML(product.title)}</a></h3>
         <div class="product-card__price"><strong>${Utils.formatCurrency(product.actual_price)}</strong>${product.fake_price > product.actual_price ? `<del>${Utils.formatCurrency(product.fake_price)}</del><span class="product-card__discount">${discount}% off</span>` : ''}</div>
+        <button type="button" class="quick-add-btn pop-click" data-card-action="${isCanvas ? 'choose' : 'add'}" aria-label="${actionLabel} ${Utils.escapeHTML(product.title)}">
+          ${actionIcon}<span>${actionLabel}</span>
+        </button>
       </div>
     </article>`;
   }
@@ -2635,6 +2656,14 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   function injectSharedCart() {
     const root = document.getElementById('shared-cart-root');
     if (!root) return;
+    const spaRoot = document.getElementById('spa-root');
+    if (spaRoot && !document.getElementById('view-desktop-cart')) {
+      const page = document.createElement('section');
+      page.id = 'view-desktop-cart';
+      page.className = 'spa-view desktop-cart-view';
+      page.innerHTML = `<div class="site-shell desktop-cart-shell"><div class="desktop-cart-heading"><div><p class="eyebrow">YOUR HANDPICKED CREATIONS</p><h1>Your shopping bag</h1><p>Review your favourites, update quantities and enjoy your savings.</p></div><a class="desktop-cart-continue" href="/">Continue shopping</a></div><div id="desktop-cart-host"></div></div>`;
+      spaRoot.appendChild(page);
+    }
     root.innerHTML = `
       <style>
         /* Premium Compact Cart Drawer Styling */
@@ -2683,7 +2712,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
         <div class="cart-items-scrollable" style="overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px;">
           <div id="cart-items"></div>
-          <div id="cart-recommendations" class="recommendations hidden" style="margin-top: 0; padding-bottom: 12px;"><h3>Complete the gift</h3><div id="cart-recommendation-row" class="recommendation-row no-scrollbar"></div></div>
+          <div id="cart-recommendations" class="recommendations hidden" style="margin-top: 0; padding-bottom: 12px;"><div id="cart-recommendation-row" class="cart-recommendation-shelves"></div></div>
         </div>
 
         <footer class="cart-footer" style="max-height: none;">
@@ -2702,6 +2731,70 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
           <button id="cart-checkout" class="app-button app-button--dark app-button--full" type="button">Review bag & order on WhatsApp</button>
         </footer>
       </aside>`;
+    syncCartPresentation();
+    window.addEventListener('resize', syncCartPresentation, { passive: true });
+  }
+
+  function setDesktopCartColumns(drawer, enabled) {
+    if (!drawer) return;
+    const items = drawer.querySelector('.cart-items-scrollable');
+    const footer = drawer.querySelector('.cart-footer');
+    let columns = drawer.querySelector(':scope > .cart-desktop-columns');
+
+    if (enabled) {
+      if (!columns) {
+        columns = document.createElement('div');
+        columns.className = 'cart-desktop-columns';
+        columns.innerHTML = '<main class="cart-desktop-main"></main><aside class="cart-desktop-sidebar"></aside>';
+        const frozenTop = drawer.querySelector('.cart-frozen-top');
+        if (frozenTop?.nextSibling) drawer.insertBefore(columns, frozenTop.nextSibling);
+        else drawer.appendChild(columns);
+      }
+      const main = columns.querySelector('.cart-desktop-main');
+      const sidebar = columns.querySelector('.cart-desktop-sidebar');
+      if (items && items.parentElement !== main) main.appendChild(items);
+      if (footer && footer.parentElement !== sidebar) sidebar.appendChild(footer);
+    } else if (columns) {
+      // Restore the exact original mobile drawer flow: header, savings, items, footer.
+      if (items) drawer.insertBefore(items, columns);
+      if (footer) drawer.insertBefore(footer, columns);
+      columns.remove();
+    }
+  }
+
+  function syncCartPresentation() {
+    const drawer = document.getElementById('cart-drawer');
+    const mobileRoot = document.getElementById('shared-cart-root');
+    const desktopHost = document.getElementById('desktop-cart-host');
+    if (!drawer || !mobileRoot || !desktopHost) return;
+    const desktop = window.matchMedia('(min-width: 721px)').matches;
+    if (!desktop && state.page === 'cart') {
+      setDesktopCartColumns(drawer, false);
+      state.page = 'catalog';
+      document.body.dataset.page = 'catalog';
+      const cartView = document.getElementById('view-desktop-cart');
+      if (cartView) { cartView.style.display = 'none'; cartView.classList.remove('active'); }
+      const homeView = document.getElementById('view-home');
+      if (homeView) { homeView.style.display = 'block'; homeView.classList.add('active'); }
+      if (window.location.pathname === '/cart') history.replaceState({}, '', '/');
+      if (drawer.parentElement !== mobileRoot) mobileRoot.appendChild(drawer);
+      drawer.classList.remove('is-desktop-page');
+      requestAnimationFrame(() => openCart());
+      return;
+    }
+    if (desktop && state.page === 'cart') {
+      if (drawer.parentElement !== desktopHost) desktopHost.appendChild(drawer);
+      drawer.classList.add('is-desktop-page');
+      setDesktopCartColumns(drawer, true);
+      drawer.setAttribute('aria-hidden', 'false');
+      document.getElementById('cart-overlay')?.classList.remove('is-open');
+      document.getElementById('cart-overlay')?.setAttribute('aria-hidden', 'true');
+    } else {
+      setDesktopCartColumns(drawer, false);
+      if (drawer.parentElement !== mobileRoot) mobileRoot.appendChild(drawer);
+      drawer.classList.remove('is-desktop-page');
+      if (!desktop) drawer.setAttribute('aria-hidden', 'true');
+    }
   }
 
   let sharedCartEventsBound = false;
@@ -2709,12 +2802,15 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   function bindSharedCartEvents() {
     if (sharedCartEventsBound) return;
     document.getElementById('cart-overlay')?.addEventListener('click', () => closeCart(false));
-    document.getElementById('cart-close')?.addEventListener('click', () => closeCart(false));
+    document.getElementById('cart-close')?.addEventListener('click', () => { if (document.body.dataset.page === 'cart' && window.matchMedia('(min-width: 721px)').matches) executeRouteTransition('/', true); else closeCart(false); });
     document.getElementById('cart-items')?.addEventListener('click', handleCartItemClick);
     document.getElementById('cart-items')?.addEventListener('change', handleCartQuantityChange);
     document.getElementById('cart-apply-coupon')?.addEventListener('click', () => applyCoupon('cart'));
-    document.getElementById('cart-checkout')?.addEventListener('click', () => { if (state.cart.length) { closeCart(true); executeRouteTransition('/?view=checkout'); } });
-    document.getElementById('cart-recommendation-row')?.addEventListener('click', handleRecommendationClick);
+    document.getElementById('cart-checkout')?.addEventListener('click', () => { if (state.cart.length) { if (window.matchMedia('(max-width: 720px)').matches) closeCart(true); executeRouteTransition('/?view=checkout'); } });
+    const cartRecommendations = document.getElementById('cart-recommendation-row');
+    cartRecommendations?.addEventListener('click', handleProductGridClick);
+    cartRecommendations?.addEventListener('click', handleRecommendationClick);
+    cartRecommendations?.addEventListener('click', handleCartRecommendationNavigation);
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeCart(false); });
     sharedCartEventsBound = true;
   }
@@ -2740,12 +2836,18 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
   // 2. Open cart and trigger the silent check
   function openCart() {
-    // Push a dummy history state so the mobile hardware back button has something to pop
+    renderCart();
+    if (window.matchMedia('(min-width: 721px)').matches) {
+      if (window.location.pathname !== '/cart' && window.location.search !== '?view=cart') executeRouteTransition('/cart', true);
+      else { state.page = 'cart'; syncCartPresentation(); document.getElementById('view-desktop-cart')?.style && (document.getElementById('view-desktop-cart').style.display = 'block'); }
+      silentlyRevalidateCoupon();
+      return;
+    }
+    // Mobile retains the original drawer and back-button behaviour.
     if (!history.state || history.state.overlay !== 'cart') {
       history.pushState({ ...history.state, overlay: 'cart' }, '', window.location.href);
     }
-    
-    renderCart();
+    syncCartPresentation();
     document.getElementById('cart-overlay')?.classList.add('is-open');
     document.getElementById('cart-drawer')?.classList.add('is-open');
     document.getElementById('cart-overlay')?.setAttribute('aria-hidden', 'false');
@@ -2757,6 +2859,10 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   }
 
   function closeCart(fromPopState = false) {
+    if (window.matchMedia('(min-width: 721px)').matches && document.body.dataset.page === 'cart') {
+      if (fromPopState !== true) executeRouteTransition('/', true);
+      return;
+    }
     document.getElementById('cart-overlay')?.classList.remove('is-open');
     document.getElementById('cart-drawer')?.classList.remove('is-open');
     document.getElementById('cart-overlay')?.setAttribute('aria-hidden', 'true');
@@ -2880,7 +2986,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
         <div class="cart-item-actions" style="display: flex; align-items: center; justify-content: space-between;">
           <span class="quantity-control" style="display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 99px; height: 24px; overflow: hidden; background: var(--paper);">
             <button type="button" data-${actionPrefix}-action="decrease" aria-label="Decrease quantity" style="background: transparent; border: none; width: 24px; height: 24px; display: grid; place-items: center; cursor: pointer; color: var(--charcoal); padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
-            <input ${location === 'checkout' ? 'readonly' : 'data-cart-quantity'} type="number" min="1" max="${APP_CONFIG.MAX_ITEM_QUANTITY}" value="${item.quantity}" aria-label="Quantity" style="width: 20px; height: 24px; text-align: center; border: none; background: transparent; font-size: 0.75rem; font-weight: 600; padding: 0; margin: 0; outline: none; -moz-appearance: textfield; pointer-events: none; color: var(--charcoal);">
+            <input ${location === 'checkout' ? 'readonly' : 'data-cart-quantity'} type="number" min="1" max="${APP_CONFIG.MAX_ITEM_QUANTITY}" value="${item.quantity}" aria-label="Quantity" style="width: 46px; min-width: 46px; box-sizing: border-box; height: 24px; text-align: center; border: none; background: transparent; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 2px; margin: 0; outline: none; -moz-appearance: textfield; pointer-events: none; color: var(--charcoal);">
             <button type="button" data-${actionPrefix}-action="increase" aria-label="Increase quantity" style="background: transparent; border: none; width: 24px; height: 24px; display: grid; place-items: center; cursor: pointer; color: var(--charcoal); padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
           </span>
           <button class="remove-svg-btn" type="button" data-${actionPrefix}-action="remove" aria-label="Remove item" style="background: transparent; border: none; color: #a3949b; cursor: pointer; display: grid; place-items: center; padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
@@ -2890,17 +2996,52 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   }
 
   function totalQuantity(items = activeCheckoutItems()) { return items.reduce((sum, item) => sum + Number(item.quantity || 0), 0); }
+
+  // Production estimate for handcrafted orders.
+  // Product preparation_days gives the base unit range (for example, 1-2 days).
+  // The studio plans up to 40 prep-work units per production day. This avoids the
+  // old incorrect calculation that multiplied calendar days directly by quantity.
+  // Example: 400 units with a 1-2 day base range => 10-15 production days.
+  function calculatePreparationEstimate(items = activeCheckoutItems()) {
+    let prepWorkUnits = 0;
+    let highestBaseMinimum = 0;
+    let highestBaseMaximum = 0;
+
+    for (const item of items) {
+      const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+      const matches = String(item.preparationDays || '').match(/\d+(?:\.\d+)?/g) || [];
+      if (!matches.length) continue;
+
+      const parsed = matches.map(value => Math.max(0, Number(value) || 0));
+      const baseMinimum = Math.min(...parsed);
+      const baseMaximum = Math.max(...parsed);
+
+      prepWorkUnits += quantity * baseMinimum;
+      highestBaseMinimum = Math.max(highestBaseMinimum, baseMinimum);
+      highestBaseMaximum = Math.max(highestBaseMaximum, baseMaximum);
+    }
+
+    if (prepWorkUnits <= 0) {
+      return { minimumDays: 0, maximumDays: 0 };
+    }
+
+    const productionDays = Math.ceil(prepWorkUnits / APP_CONFIG.PREP_UNITS_PER_DAY);
+    const minimumDays = Math.max(highestBaseMinimum, productionDays);
+    const maximumDays = Math.max(
+      highestBaseMaximum,
+      Math.ceil(productionDays * APP_CONFIG.PREP_UPPER_RANGE_FACTOR)
+    );
+
+    return { minimumDays, maximumDays };
+  }
+
   function vipTier(quantity = totalQuantity()) { return [...state.store.vip_tiers].reverse().find((tier) => quantity >= tier.minimumQuantity) || state.store.vip_tiers[0]; }
   function nextVipTier(quantity = totalQuantity()) { return state.store.vip_tiers.find((tier) => tier.minimumQuantity > quantity) || null; }
 
   function calculateTotals(items = activeCheckoutItems()) {
     const subtotal = Utils.roundMoney(items.reduce((sum, item) => sum + Number(item.estimatedPrice) * Number(item.quantity), 0));
     
-    const totalPrepDays = items.reduce((sum, item) => {
-      const match = String(item.preparationDays || '').match(/(\d+)/);
-      const minDays = match ? parseInt(match[1], 10) : 0;
-      return sum + (minDays * Number(item.quantity));
-    }, 0);
+    const preparationEstimate = calculatePreparationEstimate(items);
 
     // Dynamically calculate the exact original MRP based on the product's price ratio
     const totalMrp = Utils.roundMoney(items.reduce((sum, item) => {
@@ -2935,7 +3076,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     const threshold = Number(state.store.free_shipping_threshold) || 0;
     const deliveryFee = Number(state.store.standard_delivery_fee) || 0;
     const shipping = !items.length || freeShippingCoupon || (threshold > 0 && merchandiseTotal >= threshold) ? 0 : deliveryFee;
-    return { totalPrepDays, totalMrp, mrpDiscount, subtotal, quantity, tier, vipDiscount, couponDiscount, merchandiseTotal, shipping, total: Utils.roundMoney(merchandiseTotal + shipping), threshold };
+    return { totalPrepDays: preparationEstimate.maximumDays, minPrepDays: preparationEstimate.minimumDays, maxPrepDays: preparationEstimate.maximumDays, totalMrp, mrpDiscount, subtotal, quantity, tier, vipDiscount, couponDiscount, merchandiseTotal, shipping, total: Utils.roundMoney(merchandiseTotal + shipping), threshold };
   }
 
   function couponIsValid(coupon, subtotal) {
@@ -3070,7 +3211,13 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     
     const prepElement = document.getElementById(`${prefix}-prep-time`);
     if (prepElement) {
-      prepElement.textContent = totals.totalPrepDays > 0 ? `${totals.totalPrepDays} day${totals.totalPrepDays === 1 ? '' : 's'}` : 'Ready to ship';
+      const minDays = Number(totals.minPrepDays || 0);
+      const maxDays = Number(totals.maxPrepDays || 0);
+      prepElement.textContent = maxDays <= 0
+        ? 'To be confirmed'
+        : minDays === maxDays
+          ? `${maxDays} day${maxDays === 1 ? '' : 's'}`
+          : `${minDays}–${maxDays} days`;
       prepElement.style.color = 'var(--charcoal)';
     }
     setText(`${prefix}-mrp`, Utils.formatCurrency(totals.totalMrp));
@@ -3114,15 +3261,107 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   }
 
   function renderRecommendations(location, items = activeCheckoutItems()) {
-    const host = document.getElementById(location === 'checkout' ? 'checkout-recommendations' : 'cart-recommendation-row');
-    const wrapper = document.getElementById(location === 'checkout' ? 'checkout-recommendations-card' : 'cart-recommendations');
+    const isCart = location === 'cart';
+    const host = document.getElementById(isCart ? 'cart-recommendation-row' : 'checkout-recommendations');
+    const wrapper = document.getElementById(isCart ? 'cart-recommendations' : 'checkout-recommendations-card');
     if (!host || !wrapper || !items.length) { wrapper?.classList.add('hidden'); return; }
+
     const inCart = new Set(items.map((item) => String(item.productId)));
-    const categories = new Set(items.map((item) => state.products.find((product) => String(product.id) === String(item.productId))?.main_category).filter(Boolean));
-    const choices = state.products.filter((product) => !inCart.has(String(product.id))).sort((a, b) => Number(categories.has(b.main_category)) - Number(categories.has(a.main_category)) || a.actual_price - b.actual_price).slice(0, 4);
-    if (!choices.length) { wrapper.classList.add('hidden'); return; }
+    const cartProducts = items.map((item) => state.products.find((product) => String(product.id) === String(item.productId))).filter(Boolean);
+    const mainCategories = new Set(cartProducts.map((product) => product.main_category).filter(Boolean));
+    const subCategories = new Set(cartProducts.map((product) => product.sub_category).filter(Boolean));
+    const available = state.products.filter((product) => !inCart.has(String(product.id)));
+
+    // Checkout keeps its existing compact recommendation cards. The cart uses the
+    // same multi-section product-card carousels on desktop, tablet and mobile so
+    // shoppers can discover complementary products on every device.
+    if (!isCart) {
+      const categories = new Set(cartProducts.map((product) => product.main_category).filter(Boolean));
+      const choices = available
+        .sort((a, b) => Number(categories.has(b.main_category)) - Number(categories.has(a.main_category)) || Number(a.actual_price) - Number(b.actual_price))
+        .slice(0, 4);
+      if (!choices.length) { wrapper.classList.add('hidden'); return; }
+      wrapper.classList.remove('hidden');
+      const compactCards = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images?.[0] || '/assets/th_logo.svg?v=mufjomt7')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
+      host.innerHTML = isCart
+        ? `<h3>Complete the gift</h3><div class="recommendation-row no-scrollbar">${compactCards}</div>`
+        : compactCards;
+      return;
+    }
+
+    const used = new Set();
+    const relevance = (product) =>
+      (subCategories.has(product.sub_category) ? 4 : 0) +
+      (mainCategories.has(product.main_category) ? 2 : 0);
+    const priceSort = (a, b) => Number(a.actual_price || 0) - Number(b.actual_price || 0);
+    const takeUnique = (predicate, sorter = priceSort, limit = 8) => {
+      const selected = available
+        .filter((product) => !used.has(String(product.id)) && predicate(product))
+        .sort(sorter)
+        .slice(0, limit);
+      selected.forEach((product) => used.add(String(product.id)));
+      return selected;
+    };
+
+    const completeGift = takeUnique(
+      (product) => relevance(product) > 0,
+      (a, b) => relevance(b) - relevance(a) || priceSort(a, b)
+    );
+    const keepsakes = takeUnique((product) => {
+      const text = [product.title, product.main_category, product.sub_category].join(' ').toLowerCase();
+      return /keychain|charm|hair|clip|mini|bouquet|flower|brooch|magnet|accessor|ornament|tulip|rose/.test(text);
+    });
+    const affordable = takeUnique((product) => Number(product.actual_price || 0) <= 499);
+    const moreToAdore = takeUnique(() => true, (a, b) =>
+      Number(a.sort_order ?? 9999) - Number(b.sort_order ?? 9999) ||
+      Number(a.actual_price || 0) - Number(b.actual_price || 0)
+    );
+
+    const sections = [
+      { eyebrow: 'A LITTLE EXTRA', title: 'Complete the gift', description: 'Thoughtful pieces that pair beautifully with your bag.', products: completeGift },
+      { eyebrow: 'HANDMADE FAVOURITES', title: 'Little keepsakes & accessories', description: 'Small details, made to make someone smile.', products: keepsakes },
+      { eyebrow: 'SWEET FINDS', title: 'Thoughtful finds under ₹499', description: 'Lovely little additions without stretching your budget.', products: affordable },
+      { eyebrow: 'EXPLORE MORE', title: 'More to adore', description: 'A few more handcrafted favourites to discover.', products: moreToAdore }
+    ].filter((section) => section.products.length);
+
+    if (!sections.length) { wrapper.classList.add('hidden'); return; }
     wrapper.classList.remove('hidden');
-    host.innerHTML = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images[0] || '/assets/th_logo.svg?v=mufjomt7')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
+
+    host.innerHTML = sections.map((section, index) => `
+      <section class="related-section cart-recommendation-shelf" data-cart-shelf="${index}">
+        <div class="section-head-with-nav cart-recommendation-heading">
+          <div class="cart-recommendation-heading__copy">
+            <p class="eyebrow">${section.eyebrow}</p>
+            <h2>${section.title}</h2>
+            <p class="cart-recommendation-description">${section.description}</p>
+          </div>
+          <div class="desktop-scroll-nav cart-recommendation-nav">
+            <button class="scroll-arrow scroll-arrow--left is-hidden" type="button" aria-label="Scroll ${section.title} left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button class="scroll-arrow scroll-arrow--right" type="button" aria-label="Scroll ${section.title} right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </div>
+        <div class="cart-recommendation-grid" aria-label="${section.title}">
+          ${section.products.map((product) => productCard(product, '')).join('')}
+        </div>
+      </section>
+    `).join('');
+
+    requestAnimationFrame(() => {
+      host.querySelectorAll('.cart-recommendation-grid').forEach((grid) => {
+        observeReveal(grid);
+        bindScrollArrows(grid);
+      });
+    });
+  }
+
+  function handleCartRecommendationNavigation(event) {
+    const card = event.target.closest('.cart-recommendation-grid .product-card[data-product-id]');
+    if (!card || event.target.closest('button')) return;
+    const product = state.products.find((item) => String(item.id) === card.dataset.productId);
+    if (!product) return;
+    const link = event.target.closest('a');
+    if (link) event.preventDefault();
+    executeRouteTransition(productURL(product));
   }
 
   function handleRecommendationClick(event) {
