@@ -187,6 +187,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   }
 
   function bindRouter() {
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
     window.addEventListener('popstate', () => {
       // Intercept physical back button to close overlays instead of navigating away
       const cartDrawer = document.getElementById('cart-drawer');
@@ -238,6 +239,30 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
   async function executeRouteTransition(urlStr, pushState = true) {
     const root = document.getElementById('spa-root');
+    const cartDrawer = document.getElementById('cart-drawer');
+    const cartScroller = cartDrawer?.querySelector('.cart-items-scrollable');
+    const destination = new URL(urlStr, window.location.origin);
+
+    // Save the current page and in-drawer positions on the history entry being left.
+    // This lets Back return to the exact cart shelf/item the shopper was viewing.
+    if (pushState) {
+      const shelfPositions = [...(cartDrawer?.querySelectorAll('.cart-recommendation-grid') || [])]
+        .map((grid, index) => ({ index, left: grid.scrollLeft }));
+      window.history.replaceState({
+        ...(window.history.state || {}),
+        __thScrollY: window.scrollY,
+        __thCartScrollTop: cartScroller?.scrollTop || 0,
+        __thCartShelfPositions: shelfPositions
+      }, '', window.location.href);
+    }
+    const restoreState = pushState ? null : (window.history.state || {});
+
+    // When a mobile shopper opens a recommended product, close the drawer visually
+    // without popping the cart history entry. Back can then reopen it in-place.
+    if (destination.pathname.startsWith('/product/') && cartDrawer?.classList.contains('is-open')) {
+      closeCart(true);
+    }
+
     if (root) {
       root.style.transition = 'opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)';
       root.style.opacity = '0';
@@ -245,39 +270,53 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       await new Promise(r => setTimeout(r, 250));
     }
 
-    if (pushState) window.history.pushState({}, '', urlStr);
-    const urlObj = new URL(urlStr, window.location.origin);
-    handleRoute(urlObj);
+    if (pushState) window.history.pushState({ __thRoute: true }, '', urlStr);
+    handleRoute(destination);
 
-    if (root) {
-      // If there's a hash, don't jump to the very top first. Let the smooth scroll handle it.
-      if (!urlObj.hash) window.scrollTo(0, 0);
-      
-      requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (root) {
         root.style.opacity = '1';
         root.style.transform = 'none';
-        
-        // Deep link auto-scroll engine
-        if (urlObj.hash) {
-          setTimeout(() => {
-            const target = document.getElementById(urlObj.hash.substring(1));
-            if (target) {
-              target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              
-              // Add a subtle magnetic highlight flash so the user knows exactly what to read
-              target.style.transition = 'box-shadow 0.6s ease, transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)';
-              target.style.boxShadow = '0 0 0 4px rgba(197, 139, 158, 0.3), 0 16px 40px rgba(197, 139, 158, 0.2)';
-              target.style.transform = 'translateY(-6px)';
-              
-              setTimeout(() => {
-                target.style.boxShadow = '';
-                target.style.transform = '';
-              }, 1600);
-            }
-          }, 50); // Tiny delay lets the DOM paint the new view before calculating the scroll target
-        }
-      });
-    }
+      }
+
+      if (!pushState && restoreState.overlay === 'cart' && window.matchMedia('(max-width: 720px)').matches) {
+        openCart();
+      }
+
+      if (!destination.hash) {
+        if (pushState) window.scrollTo(0, 0);
+        else window.scrollTo(0, Math.max(0, Number(restoreState.__thScrollY) || 0));
+      }
+
+      // Re-opened cart content is rendered on the next frame; restore its internal
+      // scroll and each shelf's horizontal position only after that layout exists.
+      if (!pushState) {
+        requestAnimationFrame(() => {
+          const drawer = document.getElementById('cart-drawer');
+          const scroller = drawer?.querySelector('.cart-items-scrollable');
+          if (scroller && Number.isFinite(Number(restoreState.__thCartScrollTop))) {
+            scroller.scrollTop = Number(restoreState.__thCartScrollTop) || 0;
+          }
+          (restoreState.__thCartShelfPositions || []).forEach(({ index, left }) => {
+            const grid = drawer?.querySelectorAll('.cart-recommendation-grid')?.[index];
+            if (grid) grid.scrollLeft = Number(left) || 0;
+          });
+        });
+      }
+
+      if (destination.hash) {
+        setTimeout(() => {
+          const target = document.getElementById(destination.hash.substring(1));
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            target.style.transition = 'box-shadow 0.6s ease, transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            target.style.boxShadow = '0 0 0 4px rgba(197, 139, 158, 0.3), 0 16px 40px rgba(197, 139, 158, 0.2)';
+            target.style.transform = 'translateY(-6px)';
+            setTimeout(() => { target.style.boxShadow = ''; target.style.transform = ''; }, 1600);
+          }
+        }, 50);
+      }
+    });
   }
 
   function handleRoute(url) {
@@ -322,6 +361,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       document.title = 'No-Return Policy | Twisted Happiness';
     } else if (path.startsWith('/results') || view === 'results') {
       state.page = 'results';
+      bindResultsSort();
       document.getElementById('view-results').style.display = 'block';
       document.body.dataset.page = 'results';
       
@@ -479,7 +519,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       key: item.key || cartKey(productId, selectedSize, orientation, note),
       productId,
       title: String(item.title),
-      image: Utils.safeImageURL(item.image || item.thumbImg || '', '/assets/th_logo.svg?v=mufjomt7'),
+      image: Utils.safeImageURL(item.image || item.thumbImg || '', '/assets/th_logo.svg?v=mxczt3ql'),
       estimatedPrice: Utils.roundMoney(item.estimatedPrice ?? item.price ?? 0),
       quantity: Math.floor(Utils.clamp(item.quantity || item.qty || 1, 1, APP_CONFIG.MAX_ITEM_QUANTITY)),
       selectedSize,
@@ -743,7 +783,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     });
 
     // Apply Dynamic Care Guide Images
-    const defaultImg = '/assets/th_logo.svg?v=mufjomt7';
+    const defaultImg = '/assets/th_logo.svg?v=mxczt3ql';
     
     const heroImg = document.getElementById('care-img-hero');
     if (heroImg) heroImg.src = state.store.care_hero_image || defaultImg;
@@ -824,10 +864,60 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   /* ---------------- Catalog and search ---------------- */
   let catalogEventsBound = false;
 
+  let resultsSortEventsBound = false;
+  function syncSortDisplays() {
+    const labels = { featured: 'Featured mix', newest: 'Newest first', 'price-low': 'Price: low to high', 'price-high': 'Price: high to low' };
+    [['catalog-sort','sort-current-label','sort-menu','sort-toggle'],['results-sort','results-sort-current-label','results-sort-menu','results-sort-toggle']].forEach(([selectId,labelId,menuId,toggleId]) => {
+      const select = document.getElementById(selectId);
+      const label = document.getElementById(labelId);
+      const menu = document.getElementById(menuId);
+      if (select) select.value = state.sort;
+      if (label) label.textContent = labels[state.sort] || labels.featured;
+      menu?.querySelectorAll('li[data-sort-val]').forEach((option) => option.setAttribute('aria-selected', String(option.dataset.sortVal === state.sort)));
+    });
+  }
+
+  function bindResultsSort() {
+    const wrapper = document.getElementById('results-sort-wrapper');
+    const toggle = document.getElementById('results-sort-toggle');
+    const menu = document.getElementById('results-sort-menu');
+    const label = document.getElementById('results-sort-current-label');
+    const select = document.getElementById('results-sort');
+    if (!wrapper || !toggle || !menu || !label || !select) return;
+
+    syncSortDisplays();
+    if (resultsSortEventsBound) return;
+
+    toggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const expanded = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', String(!expanded));
+      wrapper.classList.toggle('is-open', !expanded);
+    });
+    menu.addEventListener('click', (event) => {
+      const option = event.target.closest('li[data-sort-val]');
+      if (!option) return;
+      state.sort = option.dataset.sortVal;
+      syncSortDisplays();
+      toggle.setAttribute('aria-expanded', 'false');
+      wrapper.classList.remove('is-open');
+      state.visibleCount = APP_CONFIG.PRODUCT_PAGE_SIZE;
+      applyCatalogFilters();
+    });
+    document.addEventListener('click', (event) => {
+      if (!wrapper.contains(event.target)) {
+        toggle.setAttribute('aria-expanded', 'false');
+        wrapper.classList.remove('is-open');
+      }
+    });
+    resultsSortEventsBound = true;
+  }
+
   function initialiseCatalog() {
     const search = document.getElementById('catalog-search');
     const clear = document.getElementById('catalog-search-clear');
     const sort = document.getElementById('catalog-sort');
+    syncSortDisplays();
     renderHomeVipTiers();
     renderCategoryChips();
     applyCatalogFilters();
@@ -854,6 +944,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
       sort?.addEventListener('change', () => {
         state.sort = sort.value;
+        syncSortDisplays();
         state.visibleCount = APP_CONFIG.PRODUCT_PAGE_SIZE;
         applyCatalogFilters();
       });
@@ -861,7 +952,6 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       const sortWrapper = document.getElementById('custom-sort-wrapper');
       const sortToggle = document.getElementById('sort-toggle');
       const sortMenu = document.getElementById('sort-menu');
-      const sortCurrentLabel = document.getElementById('sort-current-label');
 
       sortToggle?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -873,7 +963,6 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       sortMenu?.addEventListener('click', (e) => {
         const option = e.target.closest('li[data-sort-val]');
         if (!option) return;
-        sortCurrentLabel.textContent = option.textContent;
         if (sort) {
           sort.value = option.dataset.sortVal;
           sort.dispatchEvent(new Event('change'));
@@ -1049,7 +1138,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
     host.innerHTML = results.map((result, index) => `
       <button class="search-suggestion ${index === state.searchSuggestionIndex ? 'is-active' : ''}" type="button" role="option" aria-selected="${index === state.searchSuggestionIndex ? 'true' : 'false'}" data-search-product="${Utils.escapeHTML(result.product.id)}">
-        <img src="${Utils.escapeHTML(result.product.images?.[0] || '/assets/th_logo.svg?v=mufjomt7')}" alt="" loading="lazy" decoding="async">
+        <img src="${Utils.escapeHTML(result.product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt="" loading="lazy" decoding="async">
         <span>
           <strong>${Utils.escapeHTML(result.product.title)}</strong>
           <small>${Utils.escapeHTML(result.reasons[0] || result.product.sub_category || result.product.main_category || 'Handcrafted')}</small>
@@ -1119,42 +1208,42 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   function handleSearchSuggestionClick(event) {
     const historyItem = event.target.closest('[data-history-term]');
     if (historyItem) {
-      const term = historyItem.dataset.historyTerm;
+      const term = String(historyItem.dataset.historyTerm || '').trim();
+      if (!term) return;
       const searchInput = document.getElementById('catalog-search');
       if (searchInput) searchInput.value = term;
-      state.search = term;
-      if (event.target.closest('[data-search-all]')) {
-      saveSearchHistory(state.search);
+      state.search = term.toLowerCase();
+      state.category = 'All';
+      state.visibleCount = APP_CONFIG.PRODUCT_PAGE_SIZE;
+      saveSearchHistory(term);
       const overlay = document.getElementById('search-overlay');
       if (overlay) { overlay.classList.remove('is-active'); overlay.setAttribute('aria-hidden', 'true'); }
       hideSearchSuggestions();
-      executeRouteTransition(`/?view=results&q=${encodeURIComponent(state.search.trim())}`);
-    }
+      executeRouteTransition(`/?view=results&q=${encodeURIComponent(term)}`);
+      return;
     }
 
     const productButton = event.target.closest('[data-search-product]');
-
     if (productButton) {
-      const product = state.products.find(
-        (item) => String(item.id) === String(productButton.dataset.searchProduct)
-      );
-
+      const product = state.products.find((item) => String(item.id) === String(productButton.dataset.searchProduct));
       if (product) {
         saveSearchHistory(state.search);
         const overlay = document.getElementById('search-overlay');
         if (overlay) { overlay.classList.remove('is-active'); overlay.setAttribute('aria-hidden', 'true'); }
+        hideSearchSuggestions();
         executeRouteTransition(productURL(product));
       }
-
       return;
     }
 
     if (event.target.closest('[data-search-all]')) {
-      saveSearchHistory(state.search);
+      const term = state.search.trim();
+      if (!term) return;
+      saveSearchHistory(term);
       const overlay = document.getElementById('search-overlay');
       if (overlay) { overlay.classList.remove('is-active'); overlay.setAttribute('aria-hidden', 'true'); }
       hideSearchSuggestions();
-      executeRouteTransition(`/results?q=${encodeURIComponent(state.search.trim())}`);
+      executeRouteTransition(`/?view=results&q=${encodeURIComponent(term)}`);
     }
   }
 
@@ -1787,19 +1876,20 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       const subCategories = [...new Set(catProducts.map(p => p.sub_category).filter(Boolean))];
       
       // Grab up to 12 products that actually have images to build the 3-image containers
-      const collageProducts = [...catProducts].filter(p => p.images && p.images.length > 0).sort(() => 0.5 - Math.random()).slice(0, 12);
+      const collageProducts = [...catProducts].filter(p => p.images && p.images.length > 0).sort(() => 0.5 - Math.random()).slice(0, 6);
       
-      const collageTrackHtml = collageProducts.map(p => {
+      const collageTrackHtml = collageProducts.map((p, productIndex) => {
          const img1 = p.images[0];
-         const img2 = p.images[1] || p.images[0]; 
+         const img2 = p.images[1] || p.images[0];
          const img3 = p.images[2] || p.images[0];
-         // 🔥 Removed loading="lazy" to dramatically improve LCP (Largest Contentful Paint) speed
+         const loading = productIndex === 0 ? 'eager' : 'lazy';
+         const priority = productIndex === 0 ? ' fetchpriority="high"' : '';
          return `
            <a href="/product/${Utils.escapeHTML(p.id)}" class="hc-collage-group pop-click">
-             <div class="hc-img-main img-loading-wrap"><img src="${Utils.escapeHTML(img1)}" alt="" onload="this.parentElement.classList.add('is-loaded')"></div>
+             <div class="hc-img-main img-loading-wrap"><img src="${Utils.escapeHTML(img1)}" alt="" loading="${loading}" decoding="async"${priority} onload="this.parentElement.classList.add('is-loaded')"></div>
              <div class="hc-img-side">
-               <div class="img-loading-wrap"><img src="${Utils.escapeHTML(img2)}" alt="" onload="this.parentElement.classList.add('is-loaded')"></div>
-               <div class="img-loading-wrap"><img src="${Utils.escapeHTML(img3)}" alt="" onload="this.parentElement.classList.add('is-loaded')"></div>
+               <div class="img-loading-wrap"><img src="${Utils.escapeHTML(img2)}" alt="" loading="lazy" decoding="async" onload="this.parentElement.classList.add('is-loaded')"></div>
+               <div class="img-loading-wrap"><img src="${Utils.escapeHTML(img3)}" alt="" loading="lazy" decoding="async" onload="this.parentElement.classList.add('is-loaded')"></div>
              </div>
            </a>
          `;
@@ -1813,7 +1903,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       // Build Visual Sub-category cards (Restricted to 6 for the perfect 3x2 grid)
       const subCatHtml = subCategories.slice(0, 6).map(sub => {
         const subProduct = catProducts.find(p => p.sub_category === sub && p.images && p.images.length > 0);
-        const thumb = subProduct ? subProduct.images[0] : '/assets/th_logo.svg?v=mufjomt7';
+        const thumb = subProduct ? subProduct.images[0] : '/assets/th_logo.svg?v=mxczt3ql';
         return `
           <div class="heavy-subcat-card pop-click img-loading-wrap" data-set-search="${Utils.escapeHTML(sub)}">
             <img src="${Utils.escapeHTML(thumb)}" alt="" onload="this.parentElement.classList.add('is-loaded')">
@@ -1844,7 +1934,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
               
               ${subCatHtml ? `
                 <h3 class="hc-micro-title">Explore by style</h3>
-                <div class="hc-subcats no-scrollbar">${subCatHtml}</div>
+                <div class="hc-subcats no-scrollbar" data-count="${Math.min(subCategories.length, 6)}">${subCatHtml}</div>
               ` : ''}
             </div>
           </div>
@@ -1885,6 +1975,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     state.category = 'All'; state.search = ''; state.sort = 'featured'; state.visibleCount = APP_CONFIG.PRODUCT_PAGE_SIZE;
     const search = document.getElementById('catalog-search'); if (search) search.value = '';
     const sort = document.getElementById('catalog-sort'); if (sort) sort.value = 'featured';
+    syncSortDisplays();
     document.getElementById('catalog-search-clear')?.classList.add('hidden');
     hideSearchSuggestions(); renderCategoryChips(); applyCatalogFilters();
     setTimeout(() => {
@@ -2107,10 +2198,21 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     }, 1500);
   }
 
+  function syncQuantityInputWidth(input) {
+    if (!input) return;
+    const value = String(input.value || '1');
+    input.style.width = `${Math.max(2, value.length + 0.55)}ch`;
+  }
+
   function productCard(product, layoutClass = '') {
     const discount = product.fake_price > product.actual_price ? Math.round((1 - product.actual_price / product.fake_price) * 100) : 0;
     const isCanvas = isCanvasProduct(product);
     const actionLabel = isCanvas ? 'Choose size' : 'Add to bag';
+<<<<<<< HEAD
+=======
+    const categoryText = String(product.sub_category || '').trim();
+    const categoryShort = Array.from(categoryText).length > 15 ? `${Array.from(categoryText).slice(0, 15).join('')}…` : categoryText;
+>>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
     const actionIcon = isCanvas
       ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
       : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 13H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
@@ -2119,8 +2221,8 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     return `<article class="product-card ${layoutClass}" data-product-id="${Utils.escapeHTML(product.id)}">
       <div class="product-card__image-container">
         <a class="product-card__image img-loading-wrap" href="${Utils.escapeHTML(productURL(product))}" aria-label="View ${Utils.escapeHTML(product.title)}">
-          <img src="${Utils.escapeHTML(product.images[0] || '/assets/th_logo.svg?v=mufjomt7')}" alt="${Utils.escapeHTML(product.title)}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('is-loaded')">
-          ${product.sub_category ? `<span class="product-card__badge">${Utils.escapeHTML(product.sub_category)}</span>` : ''}
+          <img src="${Utils.escapeHTML(product.images[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt="${Utils.escapeHTML(product.title)}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('is-loaded')">
+          ${categoryText ? `<span class="product-card__badge" title="${Utils.escapeHTML(categoryText)}" aria-label="${Utils.escapeHTML(categoryText)}">${Utils.escapeHTML(categoryShort)}</span>` : ''}
         </a>
       </div>
       <div class="product-card__body">
@@ -2199,7 +2301,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
     const primaryImage =
       product.images?.[0] ||
-      `${window.location.origin}/assets/share-icon.png?v=mufjomt7`;
+      `${window.location.origin}/assets/share-icon.png?v=mxczt3ql`;
 
     const shareDescription =
       String(
@@ -2325,7 +2427,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   }
 
   function renderGallery(product) {
-    const images = product.images.length ? product.images : ['/assets/th_logo.svg?v=mufjomt7'];
+    const images = product.images.length ? product.images : ['/assets/th_logo.svg?v=mxczt3ql'];
     state.gallery.images = images;
     const track = document.getElementById('gallery-track');
     const thumbs = document.getElementById('gallery-thumbnails');
@@ -2463,6 +2565,8 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
   function bindProductEvents() {
     const quantity = document.getElementById('product-qty');
+    syncQuantityInputWidth(quantity);
+    quantity?.addEventListener('input', () => { syncQuantityInputWidth(quantity); updateProductPrice(); });
 
     document.getElementById('gallery-prev')?.addEventListener('click', () => moveGallery(-1));
     document.getElementById('gallery-next')?.addEventListener('click', () => moveGallery(1));
@@ -2499,6 +2603,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
           )
         )
       );
+      syncQuantityInputWidth(quantity);
       updateProductPrice();
     });
 
@@ -2513,6 +2618,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
           )
         )
       );
+      syncQuantityInputWidth(quantity);
       updateProductPrice();
     });
 
@@ -2526,6 +2632,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
           )
         )
       );
+      syncQuantityInputWidth(quantity);
       updateProductPrice();
     });
 
@@ -2804,13 +2911,17 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     document.getElementById('cart-overlay')?.addEventListener('click', () => closeCart(false));
     document.getElementById('cart-close')?.addEventListener('click', () => { if (document.body.dataset.page === 'cart' && window.matchMedia('(min-width: 721px)').matches) executeRouteTransition('/', true); else closeCart(false); });
     document.getElementById('cart-items')?.addEventListener('click', handleCartItemClick);
+    document.getElementById('cart-items')?.addEventListener('input', (event) => { if (event.target.matches('[data-cart-quantity]')) syncQuantityInputWidth(event.target); });
     document.getElementById('cart-items')?.addEventListener('change', handleCartQuantityChange);
     document.getElementById('cart-apply-coupon')?.addEventListener('click', () => applyCoupon('cart'));
     document.getElementById('cart-checkout')?.addEventListener('click', () => { if (state.cart.length) { if (window.matchMedia('(max-width: 720px)').matches) closeCart(true); executeRouteTransition('/?view=checkout'); } });
     const cartRecommendations = document.getElementById('cart-recommendation-row');
     cartRecommendations?.addEventListener('click', handleProductGridClick);
     cartRecommendations?.addEventListener('click', handleRecommendationClick);
+<<<<<<< HEAD
     cartRecommendations?.addEventListener('click', handleCartRecommendationNavigation);
+=======
+>>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeCart(false); });
     sharedCartEventsBound = true;
   }
@@ -2893,7 +3004,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       key: cartKey(product.id, selectedSize, orientation, note),
       productId: String(product.id),
       title: product.title,
-      image: product.images?.[0] || '/assets/th_logo.svg?v=mufjomt7',
+      image: product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql',
       estimatedPrice: Utils.roundMoney(selections.estimatedPrice ?? product.actual_price),
       quantity: Math.floor(Utils.clamp(selections.quantity || 1, 1, APP_CONFIG.MAX_ITEM_QUANTITY)),
       selectedSize, orientation, note,
@@ -2963,6 +3074,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     if (!host) return;
     if (!state.cart.length) host.innerHTML = '<div class="empty-state"><span><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--pink-deep)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><h3>Your bag is empty</h3><p>Add creations to unlock automatic VIP savings.</p></div>';
     else host.innerHTML = state.cart.map((item) => cartItemMarkup(item, 'cart')).join('');
+    host.querySelectorAll('[data-cart-quantity]').forEach(syncQuantityInputWidth);
     renderFinancialSummary('cart', state.cart);
     renderRecommendations('cart', state.cart);
     const checkout = document.getElementById('cart-checkout'); if (checkout) checkout.disabled = !state.cart.length;
@@ -2971,13 +3083,17 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
   function cartItemMarkup(item, location) {
     const actionPrefix = location === 'checkout' ? 'checkout' : 'cart';
-    return `<article class="${location === 'checkout' ? 'checkout-item' : 'cart-item'}" data-cart-key="${Utils.escapeHTML(item.key)}" style="display: flex; gap: 12px; align-items: center; position: relative;">
-      <img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mufjomt7')}" alt="" style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px; flex-shrink: 0; border: 1px solid var(--line);">
-      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; height: 56px;">
-        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
-          <h3 style="margin: 0; font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--charcoal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${Utils.escapeHTML(item.title)}</h3>
-          <strong class="${location === 'checkout' ? '' : 'cart-item__price'}" style="font-size: 0.8rem; color: var(--charcoal); flex-shrink: 0; font-family: 'Inter', sans-serif; line-height: 1.2;">${Utils.formatCurrency(item.estimatedPrice * item.quantity)}</strong>
+    const href = `/product/${encodeURIComponent(item.productId)}`;
+    const quantityWidth = `${Math.max(2, String(item.quantity).length + 0.55)}ch`;
+    const imageMarkup = `<a class="cart-item__image-link" href="${Utils.escapeHTML(href)}" aria-label="View ${Utils.escapeHTML(item.title)}"><img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mxczt3ql')}" alt="${Utils.escapeHTML(item.title)}" loading="lazy" decoding="async"></a>`;
+    return `<article class="${location === 'checkout' ? 'checkout-item' : 'cart-item'}" data-cart-key="${Utils.escapeHTML(item.key)}">
+      ${imageMarkup}
+      <div class="cart-item__content">
+        <div class="cart-item__heading">
+          <h3><a href="${Utils.escapeHTML(href)}" class="cart-item__product-link">${Utils.escapeHTML(item.title)}</a></h3>
+          <strong class="${location === 'checkout' ? '' : 'cart-item__price'}">${Utils.formatCurrency(item.estimatedPrice * item.quantity)}</strong>
         </div>
+<<<<<<< HEAD
         <p style="margin: 0; font-size: 0.65rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1;">
           ${Utils.formatCurrency(item.estimatedPrice)} each · Prep ${Utils.escapeHTML(item.preparationDays)}
           ${item.selectedSize ? ` · ${Utils.escapeHTML(item.selectedSize.label)}` : ''}
@@ -2988,8 +3104,16 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
             <button type="button" data-${actionPrefix}-action="decrease" aria-label="Decrease quantity" style="background: transparent; border: none; width: 24px; height: 24px; display: grid; place-items: center; cursor: pointer; color: var(--charcoal); padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
             <input ${location === 'checkout' ? 'readonly' : 'data-cart-quantity'} type="number" min="1" max="${APP_CONFIG.MAX_ITEM_QUANTITY}" value="${item.quantity}" aria-label="Quantity" style="width: 46px; min-width: 46px; box-sizing: border-box; height: 24px; text-align: center; border: none; background: transparent; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 2px; margin: 0; outline: none; -moz-appearance: textfield; pointer-events: none; color: var(--charcoal);">
             <button type="button" data-${actionPrefix}-action="increase" aria-label="Increase quantity" style="background: transparent; border: none; width: 24px; height: 24px; display: grid; place-items: center; cursor: pointer; color: var(--charcoal); padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+=======
+        <p class="cart-item__meta">${Utils.formatCurrency(item.estimatedPrice)} each · Prep ${Utils.escapeHTML(item.preparationDays)}${item.selectedSize ? ` · ${Utils.escapeHTML(item.selectedSize.label)}` : ''}${item.note ? ` · Note: ${Utils.escapeHTML(item.note)}` : ''}</p>
+        <div class="cart-item-actions">
+          <span class="quantity-control">
+            <button type="button" data-${actionPrefix}-action="decrease" aria-label="Decrease quantity"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+            <input ${location === 'checkout' ? 'readonly' : 'data-cart-quantity'} type="number" min="1" max="${APP_CONFIG.MAX_ITEM_QUANTITY}" value="${item.quantity}" aria-label="Quantity" style="width:${quantityWidth}">
+            <button type="button" data-${actionPrefix}-action="increase" aria-label="Increase quantity"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+>>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
           </span>
-          <button class="remove-svg-btn" type="button" data-${actionPrefix}-action="remove" aria-label="Remove item" style="background: transparent; border: none; color: #a3949b; cursor: pointer; display: grid; place-items: center; padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
+          <button class="remove-svg-btn" type="button" data-${actionPrefix}-action="remove" aria-label="Remove item"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
         </div>
       </div>
     </article>`;
@@ -3282,7 +3406,11 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
         .slice(0, 4);
       if (!choices.length) { wrapper.classList.add('hidden'); return; }
       wrapper.classList.remove('hidden');
-      const compactCards = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images?.[0] || '/assets/th_logo.svg?v=mufjomt7')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
+<<<<<<< HEAD
+      const compactCards = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
+=======
+      const compactCards = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
+>>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
       host.innerHTML = isCart
         ? `<h3>Complete the gift</h3><div class="recommendation-row no-scrollbar">${compactCards}</div>`
         : compactCards;
@@ -3352,6 +3480,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
         bindScrollArrows(grid);
       });
     });
+<<<<<<< HEAD
   }
 
   function handleCartRecommendationNavigation(event) {
@@ -3362,6 +3491,8 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     const link = event.target.closest('a');
     if (link) event.preventDefault();
     executeRouteTransition(productURL(product));
+=======
+>>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
   }
 
   function handleRecommendationClick(event) {
@@ -3520,7 +3651,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
   function checkoutCompactItemMarkup(item) {
     return `<div style="display: flex; gap: 12px; margin-bottom: 16px; align-items: start;">
-      <img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mufjomt7')}" alt="" style="width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius-sm); background: var(--beige); flex-shrink: 0; border: 1px solid var(--line);">
+      <img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mxczt3ql')}" alt="" style="width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius-sm); background: var(--beige); flex-shrink: 0; border: 1px solid var(--line);">
       <div style="flex: 1; min-width: 0;">
         <h4 style="margin: 0 0 2px; font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--charcoal); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${Utils.escapeHTML(item.title)}</h4>
         ${item.selectedSize ? `<p style="margin: 0; font-size: 0.7rem; color: var(--muted);">${Utils.escapeHTML(item.selectedSize.label)}${item.orientation ? ` · ${Utils.escapeHTML(item.orientation)}` : ''}</p>` : ''}

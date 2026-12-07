@@ -1205,92 +1205,11 @@ textarea.simple-input { resize: vertical; min-height: 120px; }
 }
 
 /* ============================================================
-   HEAVY CATEGORY LOOKBOOK ENGINE
+   COLLECTION / FEATURED PRODUCT NAVIGATION
+   Collection hero geometry is defined once in the canonical block at the end.
    ============================================================ */
-.heavy-category-block { 
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.4s ease;
-}
-.heavy-category-block:hover {
-  box-shadow: var(--shadow-md);
-}
 
-.hc-layout {
-  display: grid;
-  grid-template-columns: 1fr;
-  align-items: stretch;
-}
-@media (min-width: 900px) {
-  /* Image part wider, description narrower */
-  .hc-layout { grid-template-columns: 1.35fr 1fr; }
-  
-  /* Reverses the layout perfectly for alternating blocks */
-  .heavy-category-block.is-reversed .hc-layout { grid-template-columns: 1fr 1.35fr; }
-  /* 🔥 Target the container to properly reverse the order */
-  .heavy-category-block.is-reversed .hc-collage-container { order: 2; }
-  .heavy-category-block.is-reversed .hc-content { order: 1; }
-}
-
-/* Heavy Category Multi-Image Collage Track */
-.hc-collage-container {
-  position: relative; min-width: 0; height: 100%;
-  background: var(--beige); /* Container provides the full-height background */
-  display: flex; flex-direction: column;
-}
-
-.hc-collage-track {
-  display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
-  overflow-x: auto !important; overflow-y: hidden !important; scroll-snap-type: x mandatory;
-  gap: 12px; 
-  margin: 0 -16px; padding: 16px; /* Bleed margins to prevent snap-clipping */
-  scroll-padding-inline: 16px;
-  background: transparent;
-  scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  align-items: stretch !important; flex: 1;
-}
-.hc-collage-track::-webkit-scrollbar { display: none; }
-
-/* Each container group holds 3 images of a specific product */
-.hc-collage-group {
-  flex: 0 0 85% !important; max-width: 380px !important;
-  scroll-snap-align: start; 
-  scroll-margin-left: 16px; /* 🔥 Bulletproof snap offset */
-  display: grid !important; grid-template-columns: 2fr 1fr !important; gap: 8px; 
-  text-decoration: none; border-radius: var(--radius-md);
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@media (min-width: 768px) {
-  .hc-collage-track { margin: 0 -24px; padding: 24px; gap: 16px; scroll-padding-inline: 24px; }
-  .hc-collage-group { flex: 0 0 45% !important; max-width: none !important; scroll-snap-align: start; scroll-margin-left: 24px; }
-}
-@media (min-width: 900px) {
-  /* 🔥 On Desktop, stretch the collage group to fill 100% of the viewable track area */
-  .hc-collage-group { flex: 0 0 100% !important; align-self: stretch !important; scroll-snap-align: start; scroll-margin-left: 24px; } 
-}
-
-.hc-collage-group img {
-  width: 100%; height: 100%; object-fit: cover;
-  box-shadow: 0 4px 12px rgba(74, 59, 66, 0.08);
-}
-.hc-img-main { height: 280px; border-radius: var(--radius-sm); }
-@media (min-width: 768px) { .hc-img-main { height: 400px; } }
-@media (min-width: 900px) { .hc-img-main { height: 100%; } }
-
-.hc-img-side { display: flex; flex-direction: column; gap: 8px; height: 100%; }
-/* 🔥 CRITICAL FIX: Make the wrapper fill the flex space so skeletons show correctly */
-.hc-img-side .img-loading-wrap { flex: 1; min-height: 0; height: auto; border-radius: var(--radius-sm); }
-.hc-img-side .img-loading-wrap img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-
-@media (hover: hover) {
-  .hc-collage-group:hover { transform: translateY(-4px) scale(1.02); }
-  .hc-collage-group:hover img { box-shadow: 0 8px 24px rgba(74, 59, 66, 0.12); }
-}
-
-/* 🔥 3D Navigation Arrows for Desktop */
+/* Featured product and collage navigation arrows */
 .section-head-with-nav {
   display: flex; justify-content: space-between; align-items: flex-end; 
 }
@@ -1323,7 +1242,7 @@ textarea.simple-input { resize: vertical; min-height: 120px; }
 
 /* 🔥 Uniquely Designed Collage Track Arrows */
 .collage-nav-arrows { display: none; }
-@media (min-width: 900px) { /* Display exactly when the side-by-side layout activates */
+@media (min-width: 960px) { /* Display only when the desktop collection grid activates */
   .collage-nav-arrows { display: block; }
 }
 .collage-arrow {
@@ -1350,76 +1269,13 @@ textarea.simple-input { resize: vertical; min-height: 120px; }
 .collage-arrow:active { transform: translateY(-50%) scale(0.95); }
 .collage-arrow.is-hidden { transform: translateY(-50%) scale(0.8); opacity: 0; }
 
-/* Rich Story Content */
-.hc-content {
-  padding: 24px; /* 🔥 Compacted PC padding */
-  display: flex; flex-direction: column; justify-content: center;
-}
-@media (max-width: 720px) { .hc-content { padding: 20px 16px; } } /* Tighter padding */
+/* Rich Story Content */ /* Tighter padding */
 
 /* 🔥 Tags Row: Forced to Single Line Scrolling */
-.hc-tags { 
-  display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; 
-  -webkit-overflow-scrolling: touch; gap: 8px; margin-bottom: 12px; padding-bottom: 4px;
-}
-.hc-tags::-webkit-scrollbar { display: none; }
-.hc-tags span {
-  flex-shrink: 0;
-  font-family: 'Inter', sans-serif; font-size: 0.65rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.08em; color: var(--pink-deep);
-  background: rgba(197, 139, 158, 0.1); padding: 6px 12px; border-radius: 99px;
-}
-
-.hc-content h2 {
-  font-family: 'Lora', serif; font-size: clamp(1.8rem, 4vw, 2.4rem); /* Scaled down slightly */
-  color: var(--charcoal); margin: 0 0 8px; line-height: 1.1;
-}
-.hc-content p {
-  font-family: 'Inter', sans-serif; font-size: 0.9rem; /* Compact body text */
-  color: var(--muted); line-height: 1.5; margin: 0 0 20px;
-}
-
-.hc-micro-title {
-  font-family: 'Inter', sans-serif; font-size: 0.7rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.08em; color: var(--charcoal);
-  margin: 0 0 12px;
-}
 
 /* Visual Sub-category Grid */
-.hc-subcats {
-  display: grid; 
-  grid-template-columns: repeat(3, minmax(0, 1fr)); 
-  gap: 8px; /* Tighter gap */
-  margin-bottom: 16px;
-}
-.heavy-subcat-card {
-  position: relative; border-radius: var(--radius-md); overflow: hidden; 
-  aspect-ratio: 1; /* Perfect squares for the grid */
-  cursor: pointer; box-shadow: 0 4px 12px rgba(74, 59, 66, 0.08);
-}
-.heavy-subcat-card img {
-  width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease;
-}
 /* Default dark gradient so text is readable */
-.heavy-subcat-card::after {
-  content: ''; position: absolute; inset: 0; z-index: 1;
-  background: linear-gradient(to top, rgba(30, 20, 25, 0.85) 0%, rgba(30, 20, 25, 0) 60%);
-}
 /* 🔥 Second Row Fade Effect (Items 4, 5, 6) */
-.heavy-subcat-card:nth-child(n+4)::after {
-  background: linear-gradient(to top, rgba(197, 139, 158, 0.95) 0%, rgba(197, 139, 158, 0.3) 100%);
-}
-.heavy-subcat-card:nth-child(n+4) {
-  opacity: 0.85; /* Subtle overall fade to pull focus upward */
-}
-
-.heavy-subcat-card span {
-  position: absolute; bottom: 8px; left: 8px; right: 8px;
-  color: #fff; z-index: 2; font-family: 'Inter', sans-serif;
-  font-size: clamp(0.55rem, 3vw, 0.8rem); font-weight: 600; line-height: 1.15;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.5); text-align: center;
-}
-.heavy-subcat-card:hover img { transform: scale(1.08); }
 
 /* Internal Highlights Mini-Storefront */
 .hc-highlights {
@@ -2398,3 +2254,668 @@ textarea.simple-input { resize: vertical; min-height: 120px; }
     padding-bottom: 5px !important;
   }
 }
+<<<<<<< HEAD
+=======
+
+
+/* ============================================================
+   RESPONSIVE POLISH — CATEGORY RHYTHM, PILLS, CART & QUANTITY
+   ============================================================ */
+/* Desktop collection panels are locked to one shared dimension. The six
+   subcategory tiles use compact landscape cells so content never stretches
+   one collection taller than another. Mobile keeps its existing natural flow. */
+
+/* Mobile/tablet retain their original stacked composition and card sizing. */
+
+.product-card__badge {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  max-width: calc(100% - 16px) !important;
+  min-width: 0;
+  padding: 5px 9px !important;
+  border: 1px solid rgba(255,255,255,.88) !important;
+  border-radius: 999px !important;
+  background: rgba(255,249,251,.94) !important;
+  color: #755260 !important;
+  box-shadow: 0 3px 10px rgba(93,62,75,.12);
+  font-size: .57rem !important;
+  line-height: 1.1 !important;
+  font-weight: 750 !important;
+  letter-spacing: .045em !important;
+  text-transform: uppercase;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* Cart item titles wrap instead of being clipped; product imagery and names
+   are real links so a shopper can inspect a product and return to the bag. */
+.cart-item {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 11px !important;
+  min-width: 0;
+}
+.cart-item__image-link {
+  display: block;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.cart-item__image-link img { display:block; width:100%; height:100%; object-fit:cover; }
+.cart-item__content {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+}
+.cart-item__heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; min-width:0; }
+.cart-item__heading h3 {
+  flex:1 1 auto;
+  min-width:0;
+  margin:0;
+  font-family:'Inter',sans-serif;
+  font-size:.79rem;
+  font-weight:650;
+  line-height:1.28;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.cart-item__product-link { color:var(--charcoal); text-decoration:none; }
+.cart-item__product-link:hover { color:var(--pink-deep); }
+.cart-item__heading > strong { flex:0 0 auto; white-space:nowrap; font-size:.79rem; line-height:1.25; }
+.cart-item__meta {
+  margin:0;
+  color:var(--muted);
+  font-size:.65rem;
+  line-height:1.35;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.cart-item-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:25px; }
+.cart-item .quantity-control { display:inline-flex; align-items:center; height:25px; overflow:hidden; border:1px solid var(--line-strong); border-radius:99px; background:var(--paper); }
+.cart-item .quantity-control button { display:grid; place-items:center; flex:0 0 24px; width:24px; height:24px; padding:0; border:0; background:transparent; color:var(--charcoal); cursor:pointer; }
+.cart-item .quantity-control input {
+  display:block;
+  flex:0 0 auto;
+  min-width:2ch;
+  max-width:14ch;
+  height:24px;
+  box-sizing:content-box;
+  padding:0 2px;
+  margin:0;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:var(--charcoal);
+  font:600 .75rem/1 'Inter',sans-serif;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+  appearance:textfield;
+  -moz-appearance:textfield;
+}
+.cart-item .quantity-control input::-webkit-inner-spin-button,
+.cart-item .quantity-control input::-webkit-outer-spin-button { appearance:none; margin:0; }
+.cart-item .remove-svg-btn { flex:0 0 24px; width:24px; height:24px; }
+
+/* Quantity fields grow with the number of digits instead of clipping values. */
+#product-qty { min-width:2ch; max-width:14ch; box-sizing:content-box; }
+
+/* Swipe is the primary interaction on phones and tablets; arrow controls are
+   reserved for pointer/desktop layouts only. */
+@media (max-width: 900px) {
+  #cart-drawer .cart-recommendation-nav,
+  .hc-highlights .desktop-scroll-nav,
+  .related-section .desktop-scroll-nav,
+  .collage-nav-arrows { display:none !important; }
+  #cart-drawer .cart-recommendation-heading { position:relative; padding-right:86px !important; }
+  #cart-drawer .cart-recommendation-heading::after {
+    content:'SWIPE  ↔';
+    position:absolute;
+    right:10px;
+    top:50%;
+    transform:translateY(-50%);
+    display:inline-flex;
+    align-items:center;
+    min-height:21px;
+    padding:0 7px;
+    border:1px solid rgba(197,139,158,.28);
+    border-radius:999px;
+    background:rgba(255,255,255,.9);
+    color:var(--pink-deep);
+    font-size:.52rem;
+    font-weight:750;
+    letter-spacing:.06em;
+    white-space:nowrap;
+    pointer-events:none;
+  }
+}
+@media (max-width: 720px) {
+  .cart-item__heading h3 { font-size:.75rem; }
+  .cart-item__heading > strong { font-size:.74rem; }
+  .cart-item__meta { font-size:.62rem; }
+}
+.results-section-head { align-items:center; gap:16px; }
+@media (max-width:480px) {
+  .results-section-head { align-items:flex-start; }
+  .results-section-head .custom-sort-dropdown { flex:0 0 auto; }
+  .results-section-head .sort-toggle { padding:7px 10px; font-size:.68rem; }
+}
+
+@media (max-width: 900px) {
+  #cart-drawer:not(.is-desktop-page) .cart-recommendation-nav,
+  #cart-drawer.is-desktop-page .cart-recommendation-nav { display:none !important; }
+}
+
+
+/* ============================================================
+   COLLECTION COLLAGE IMAGE FIT — SHOW THE COMPLETE PRODUCT
+   The collage is a presentation frame, not a crop window. Keep
+   the entire product photograph visible in the hero and side tiles.
+   ============================================================ */
+
+/* Keep the equal-height desktop panels; on smaller screens let the
+   collage retain its intrinsic mobile height without clipping. */
+
+/* ============================================================
+   COLLECTION LOOKBOOK — BALANCED, FULL-BLEED EDITORIAL LAYOUT
+   Applied to every category generated by renderHeavyCategories().
+   Desktop hero: 13:6 overall. Collage: 5:6 + two 5:6 details.
+   ============================================================ */
+
+/* Desktop: the collage and editorial panel share the complete hero width. */
+
+/* Tablet: use the full card width; keep collage and content comfortably sized. */
+
+/* Mobile: swipeable collage first, concise readable story and category tiles below. */
+
+/* Keep the lookbook sections and their featured products visually connected. */
+
+
+/* =======================================================================
+   TWISTED HAPPINESS — COLLECTION HERO LAYOUT (SINGLE SOURCE OF TRUTH)
+   Desktop: 13:6 overall, split 7.5:5.5. Image collage: 5:6 large +
+   two 5:6 portraits stacked. Editorial grid: up to six 5:6 tiles in 3x2.
+   Tablet/mobile: stacked panels; collage keeps its natural 5:4 composition.
+   ======================================================================= */
+
+.heavy-category-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(24px, 3vw, 40px);
+  min-width: 0;
+}
+
+.heavy-category-block {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(197, 139, 158, .18);
+  border-radius: 18px;
+  background: #fffdfd;
+  box-shadow: 0 8px 28px rgba(74, 59, 66, .055);
+}
+
+.heavy-category-block .hc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.heavy-category-block .hc-collage-container {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: #f5edf1;
+}
+
+.heavy-category-block .hc-collage-track {
+  display: flex !important;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  align-items: stretch !important;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.heavy-category-block .hc-collage-track::-webkit-scrollbar,
+.heavy-category-block .hc-tags::-webkit-scrollbar {
+  display: none;
+}
+
+.heavy-category-block .hc-collage-group {
+  display: grid !important;
+  flex: 0 0 100% !important;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 2px !important;
+  width: 100%;
+  max-width: none !important;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  scroll-snap-align: start;
+  text-decoration: none;
+}
+
+.heavy-category-block .hc-img-main,
+.heavy-category-block .hc-img-side,
+.heavy-category-block .hc-img-side .img-loading-wrap {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.heavy-category-block .hc-img-main.img-loading-wrap,
+.heavy-category-block .hc-img-side .img-loading-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #eee5e9;
+}
+
+.heavy-category-block .hc-img-side {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.heavy-category-block .hc-img-main img,
+.heavy-category-block .hc-img-side .img-loading-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  object-fit: contain !important;
+  object-position: center;
+  border-radius: 8px;
+  background: #eee5e9;
+  box-shadow: none;
+}
+
+.heavy-category-block .hc-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: clamp(6px, .55vw, 9px);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: clamp(16px, 1.45vw, 23px);
+  overflow: hidden;
+  background: linear-gradient(145deg, #fff 0%, #fff9fb 100%);
+}
+
+.heavy-category-block .hc-tags {
+  display: flex !important;
+  flex: 0 0 auto;
+  flex-wrap: wrap !important;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  margin: 0 !important;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+.heavy-category-block .hc-tags span {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  padding: 4px 8px;
+  border: 1px solid rgba(197, 139, 158, .25);
+  border-radius: 999px;
+  background: #fbf0f4;
+  color: #986579;
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(.52rem, .58vw, .64rem);
+  font-weight: 700;
+  letter-spacing: .035em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.heavy-category-block .hc-content h2 {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 !important;
+  color: #49343e;
+  font-family: 'Lora', Georgia, serif;
+  font-size: clamp(1.3rem, 2vw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: -.025em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.heavy-category-block .hc-content p {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 48ch;
+  margin: 0 !important;
+  color: #786a71;
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(.69rem, .73vw, .82rem);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.42;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.heavy-category-block .hc-micro-title {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0 !important;
+  color: #765363;
+  font-family: 'Inter', sans-serif;
+  font-size: .63rem;
+  font-weight: 750;
+  letter-spacing: .09em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.heavy-category-block .hc-micro-title::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  min-width: 12px;
+  background: linear-gradient(90deg, rgba(197,139,158,.42), transparent);
+}
+
+.heavy-category-block .hc-subcats {
+  display: grid !important;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-content: start;
+  align-items: start;
+  gap: clamp(5px, .55vw, 8px);
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  max-height: 100%;
+  margin: 0 !important;
+  padding: 0;
+  overflow: hidden;
+}
+
+.heavy-category-block .hc-subcats[data-count="1"] {
+  grid-template-columns: minmax(0, min(160px, 100%)) !important;
+}
+
+.heavy-category-block .hc-subcats[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+.heavy-category-block .hc-subcats[data-count="3"],
+.heavy-category-block .hc-subcats[data-count="4"],
+.heavy-category-block .hc-subcats[data-count="5"],
+.heavy-category-block .hc-subcats[data-count="6"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.heavy-category-block .heavy-subcat-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 5 / 6 !important;
+  overflow: hidden;
+  border: 1px solid rgba(197, 139, 158, .22);
+  border-radius: 9px;
+  background: #f5eaf0;
+  box-shadow: 0 2px 7px rgba(74, 59, 66, .06);
+  opacity: 1;
+  transition: transform .22s ease, box-shadow .22s ease;
+}
+
+.heavy-category-block .heavy-subcat-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform .32s ease;
+}
+
+.heavy-category-block .heavy-subcat-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(35, 23, 29, 0) 35%, rgba(35, 23, 29, .58) 100%);
+}
+
+.heavy-category-block .heavy-subcat-card span {
+  position: absolute;
+  z-index: 2;
+  left: 4px;
+  right: 4px;
+  bottom: 6px;
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(.52rem, .58vw, .66rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .42);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heavy-category-block .collage-nav-arrows {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .heavy-category-block .hc-layout {
+    grid-template-columns: minmax(0, 7.5fr) minmax(0, 5.5fr);
+    grid-template-rows: minmax(0, 1fr);
+    aspect-ratio: 13 / 6;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .heavy-category-block .hc-collage-container,
+  .heavy-category-block .hc-content {
+    grid-row: 1;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .heavy-category-block .hc-collage-container { grid-column: 1; }
+  .heavy-category-block .hc-content { grid-column: 2; }
+
+  /*
+   * Reverse the physical track widths as well as the panel positions.
+   * Normal:   collage 7.5fr | details 5.5fr
+   * Reversed: details 5.5fr | collage 7.5fr
+   * This keeps each panel's role at the same width in every section.
+   */
+  .heavy-category-block.is-reversed .hc-layout {
+    grid-template-columns: minmax(0, 5.5fr) minmax(0, 7.5fr);
+  }
+  .heavy-category-block.is-reversed .hc-collage-container { grid-column: 2; }
+  .heavy-category-block.is-reversed .hc-content { grid-column: 1; }
+
+  .heavy-category-block .collage-nav-arrows {
+    display: block;
+  }
+}
+
+@media (min-width: 960px) and (max-width: 1100px) {
+  .heavy-category-block .hc-content {
+    gap: 5px;
+    padding: 12px;
+  }
+  .heavy-category-block .hc-content h2 {
+    font-size: clamp(1.22rem, 1.8vw, 1.5rem);
+  }
+  .heavy-category-block .hc-content p {
+    font-size: .68rem;
+    line-height: 1.34;
+  }
+  .heavy-category-block .hc-tags span {
+    min-height: 20px;
+    padding: 4px 6px;
+    font-size: .5rem;
+  }
+  .heavy-category-block .hc-subcats { gap: 5px; }
+  .heavy-category-block .heavy-subcat-card span {
+    font-size: .5rem;
+    bottom: 4px;
+  }
+}
+
+/* Stacked presentation below desktop: same three-portrait collage geometry. */
+
+@media (max-width: 959px) {
+  .heavy-category-block .hc-layout {
+    display: flex !important;
+    flex-direction: column;
+    height: auto;
+    aspect-ratio: auto;
+    overflow: visible;
+  }
+
+  .heavy-category-block .hc-collage-container {
+    display: flex;
+    justify-content: center;
+    height: auto;
+    padding: 2px;
+    box-sizing: border-box;
+  }
+
+  .heavy-category-block .hc-collage-track {
+    flex: 0 1 700px;
+    width: 100%;
+    max-width: 700px;
+    height: auto;
+    aspect-ratio: 5 / 4;
+  }
+
+  .heavy-category-block .hc-content {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    gap: 10px;
+    padding: clamp(17px, 3vw, 24px);
+    overflow: visible;
+  }
+
+  .heavy-category-block .hc-tags { gap: 6px; }
+  .heavy-category-block .hc-tags span {
+    min-height: 23px;
+    padding: 5px 9px;
+    font-size: .58rem;
+  }
+  .heavy-category-block .hc-content h2 {
+    font-size: clamp(1.55rem, 5vw, 2.1rem);
+  }
+  .heavy-category-block .hc-content p {
+    max-width: 65ch;
+    font-size: .84rem;
+    line-height: 1.5;
+    -webkit-line-clamp: 3;
+  }
+  .heavy-category-block .hc-micro-title { font-size: .66rem; }
+  .heavy-category-block .hc-subcats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+    max-height: none;
+    overflow: visible;
+  }
+  .heavy-category-block .hc-subcats[data-count="1"] {
+    grid-template-columns: minmax(0, min(160px, 100%)) !important;
+  }
+  .heavy-category-block .hc-subcats[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .heavy-category-block .heavy-subcat-card span {
+    left: 4px;
+    right: 4px;
+    bottom: 6px;
+    font-size: clamp(.57rem, 1.8vw, .72rem);
+  }
+  .heavy-category-block .collage-nav-arrows { display: none !important; }
+}
+
+@media (max-width: 480px) {
+  .heavy-category-block { border-radius: 14px; }
+  .heavy-category-block .hc-content { padding: 16px 13px 18px; gap: 9px; }
+  .heavy-category-block .hc-subcats { gap: 6px; }
+  .heavy-category-block .heavy-subcat-card span {
+    left: 3px;
+    right: 3px;
+    bottom: 5px;
+    font-size: .55rem;
+  }
+}
+
+
+/* Loading skeleton mirrors the real collection content; no phantom CTA row. */
+.heavy-category-block .hc-skeleton-title { flex: 0 0 auto; }
+.heavy-category-block .hc-skeleton-copy {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 5px;
+  width: 100%;
+}
+.heavy-category-block .hc-skeleton-subtitle { flex: 0 0 auto; }
+>>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
