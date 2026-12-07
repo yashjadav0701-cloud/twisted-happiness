@@ -2254,8 +2254,6 @@ textarea.simple-input { resize: vertical; min-height: 120px; }
     padding-bottom: 5px !important;
   }
 }
-<<<<<<< HEAD
-=======
 
 
 /* ============================================================
@@ -2918,4 +2916,3 @@ textarea.simple-input { resize: vertical; min-height: 120px; }
   width: 100%;
 }
 .heavy-category-block .hc-skeleton-subtitle { flex: 0 0 auto; }
->>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)

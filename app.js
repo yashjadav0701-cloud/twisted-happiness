@@ -519,7 +519,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       key: item.key || cartKey(productId, selectedSize, orientation, note),
       productId,
       title: String(item.title),
-      image: Utils.safeImageURL(item.image || item.thumbImg || '', '/assets/th_logo.svg?v=mxczt3ql'),
+      image: Utils.safeImageURL(item.image || item.thumbImg || '', '/assets/th_logo.svg?v=mxc1hbq9'),
       estimatedPrice: Utils.roundMoney(item.estimatedPrice ?? item.price ?? 0),
       quantity: Math.floor(Utils.clamp(item.quantity || item.qty || 1, 1, APP_CONFIG.MAX_ITEM_QUANTITY)),
       selectedSize,
@@ -783,7 +783,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     });
 
     // Apply Dynamic Care Guide Images
-    const defaultImg = '/assets/th_logo.svg?v=mxczt3ql';
+    const defaultImg = '/assets/th_logo.svg?v=mxc1hbq9';
     
     const heroImg = document.getElementById('care-img-hero');
     if (heroImg) heroImg.src = state.store.care_hero_image || defaultImg;
@@ -1138,7 +1138,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
     host.innerHTML = results.map((result, index) => `
       <button class="search-suggestion ${index === state.searchSuggestionIndex ? 'is-active' : ''}" type="button" role="option" aria-selected="${index === state.searchSuggestionIndex ? 'true' : 'false'}" data-search-product="${Utils.escapeHTML(result.product.id)}">
-        <img src="${Utils.escapeHTML(result.product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt="" loading="lazy" decoding="async">
+        <img src="${Utils.escapeHTML(result.product.images?.[0] || '/assets/th_logo.svg?v=mxc1hbq9')}" alt="" loading="lazy" decoding="async">
         <span>
           <strong>${Utils.escapeHTML(result.product.title)}</strong>
           <small>${Utils.escapeHTML(result.reasons[0] || result.product.sub_category || result.product.main_category || 'Handcrafted')}</small>
@@ -1903,7 +1903,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       // Build Visual Sub-category cards (Restricted to 6 for the perfect 3x2 grid)
       const subCatHtml = subCategories.slice(0, 6).map(sub => {
         const subProduct = catProducts.find(p => p.sub_category === sub && p.images && p.images.length > 0);
-        const thumb = subProduct ? subProduct.images[0] : '/assets/th_logo.svg?v=mxczt3ql';
+        const thumb = subProduct ? subProduct.images[0] : '/assets/th_logo.svg?v=mxc1hbq9';
         return `
           <div class="heavy-subcat-card pop-click img-loading-wrap" data-set-search="${Utils.escapeHTML(sub)}">
             <img src="${Utils.escapeHTML(thumb)}" alt="" onload="this.parentElement.classList.add('is-loaded')">
@@ -2208,11 +2208,8 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     const discount = product.fake_price > product.actual_price ? Math.round((1 - product.actual_price / product.fake_price) * 100) : 0;
     const isCanvas = isCanvasProduct(product);
     const actionLabel = isCanvas ? 'Choose size' : 'Add to bag';
-<<<<<<< HEAD
-=======
     const categoryText = String(product.sub_category || '').trim();
     const categoryShort = Array.from(categoryText).length > 15 ? `${Array.from(categoryText).slice(0, 15).join('')}…` : categoryText;
->>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
     const actionIcon = isCanvas
       ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
       : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 13H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
@@ -2221,7 +2218,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     return `<article class="product-card ${layoutClass}" data-product-id="${Utils.escapeHTML(product.id)}">
       <div class="product-card__image-container">
         <a class="product-card__image img-loading-wrap" href="${Utils.escapeHTML(productURL(product))}" aria-label="View ${Utils.escapeHTML(product.title)}">
-          <img src="${Utils.escapeHTML(product.images[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt="${Utils.escapeHTML(product.title)}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('is-loaded')">
+          <img src="${Utils.escapeHTML(product.images[0] || '/assets/th_logo.svg?v=mxc1hbq9')}" alt="${Utils.escapeHTML(product.title)}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('is-loaded')">
           ${categoryText ? `<span class="product-card__badge" title="${Utils.escapeHTML(categoryText)}" aria-label="${Utils.escapeHTML(categoryText)}">${Utils.escapeHTML(categoryShort)}</span>` : ''}
         </a>
       </div>
@@ -2301,7 +2298,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
     const primaryImage =
       product.images?.[0] ||
-      `${window.location.origin}/assets/share-icon.png?v=mxczt3ql`;
+      `${window.location.origin}/assets/share-icon.png?v=mxc1hbq9`;
 
     const shareDescription =
       String(
@@ -2427,7 +2424,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
   }
 
   function renderGallery(product) {
-    const images = product.images.length ? product.images : ['/assets/th_logo.svg?v=mxczt3ql'];
+    const images = product.images.length ? product.images : ['/assets/th_logo.svg?v=mxc1hbq9'];
     state.gallery.images = images;
     const track = document.getElementById('gallery-track');
     const thumbs = document.getElementById('gallery-thumbnails');
@@ -2918,10 +2915,6 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     const cartRecommendations = document.getElementById('cart-recommendation-row');
     cartRecommendations?.addEventListener('click', handleProductGridClick);
     cartRecommendations?.addEventListener('click', handleRecommendationClick);
-<<<<<<< HEAD
-    cartRecommendations?.addEventListener('click', handleCartRecommendationNavigation);
-=======
->>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeCart(false); });
     sharedCartEventsBound = true;
   }
@@ -3004,7 +2997,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
       key: cartKey(product.id, selectedSize, orientation, note),
       productId: String(product.id),
       title: product.title,
-      image: product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql',
+      image: product.images?.[0] || '/assets/th_logo.svg?v=mxc1hbq9',
       estimatedPrice: Utils.roundMoney(selections.estimatedPrice ?? product.actual_price),
       quantity: Math.floor(Utils.clamp(selections.quantity || 1, 1, APP_CONFIG.MAX_ITEM_QUANTITY)),
       selectedSize, orientation, note,
@@ -3085,7 +3078,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
     const actionPrefix = location === 'checkout' ? 'checkout' : 'cart';
     const href = `/product/${encodeURIComponent(item.productId)}`;
     const quantityWidth = `${Math.max(2, String(item.quantity).length + 0.55)}ch`;
-    const imageMarkup = `<a class="cart-item__image-link" href="${Utils.escapeHTML(href)}" aria-label="View ${Utils.escapeHTML(item.title)}"><img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mxczt3ql')}" alt="${Utils.escapeHTML(item.title)}" loading="lazy" decoding="async"></a>`;
+    const imageMarkup = `<a class="cart-item__image-link" href="${Utils.escapeHTML(href)}" aria-label="View ${Utils.escapeHTML(item.title)}"><img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mxc1hbq9')}" alt="${Utils.escapeHTML(item.title)}" loading="lazy" decoding="async"></a>`;
     return `<article class="${location === 'checkout' ? 'checkout-item' : 'cart-item'}" data-cart-key="${Utils.escapeHTML(item.key)}">
       ${imageMarkup}
       <div class="cart-item__content">
@@ -3093,25 +3086,12 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
           <h3><a href="${Utils.escapeHTML(href)}" class="cart-item__product-link">${Utils.escapeHTML(item.title)}</a></h3>
           <strong class="${location === 'checkout' ? '' : 'cart-item__price'}">${Utils.formatCurrency(item.estimatedPrice * item.quantity)}</strong>
         </div>
-<<<<<<< HEAD
-        <p style="margin: 0; font-size: 0.65rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1;">
-          ${Utils.formatCurrency(item.estimatedPrice)} each · Prep ${Utils.escapeHTML(item.preparationDays)}
-          ${item.selectedSize ? ` · ${Utils.escapeHTML(item.selectedSize.label)}` : ''}
-          ${item.note ? ` · Note: ${Utils.escapeHTML(item.note)}` : ''}
-        </p>
-        <div class="cart-item-actions" style="display: flex; align-items: center; justify-content: space-between;">
-          <span class="quantity-control" style="display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 99px; height: 24px; overflow: hidden; background: var(--paper);">
-            <button type="button" data-${actionPrefix}-action="decrease" aria-label="Decrease quantity" style="background: transparent; border: none; width: 24px; height: 24px; display: grid; place-items: center; cursor: pointer; color: var(--charcoal); padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
-            <input ${location === 'checkout' ? 'readonly' : 'data-cart-quantity'} type="number" min="1" max="${APP_CONFIG.MAX_ITEM_QUANTITY}" value="${item.quantity}" aria-label="Quantity" style="width: 46px; min-width: 46px; box-sizing: border-box; height: 24px; text-align: center; border: none; background: transparent; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 2px; margin: 0; outline: none; -moz-appearance: textfield; pointer-events: none; color: var(--charcoal);">
-            <button type="button" data-${actionPrefix}-action="increase" aria-label="Increase quantity" style="background: transparent; border: none; width: 24px; height: 24px; display: grid; place-items: center; cursor: pointer; color: var(--charcoal); padding: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
-=======
         <p class="cart-item__meta">${Utils.formatCurrency(item.estimatedPrice)} each · Prep ${Utils.escapeHTML(item.preparationDays)}${item.selectedSize ? ` · ${Utils.escapeHTML(item.selectedSize.label)}` : ''}${item.note ? ` · Note: ${Utils.escapeHTML(item.note)}` : ''}</p>
         <div class="cart-item-actions">
           <span class="quantity-control">
             <button type="button" data-${actionPrefix}-action="decrease" aria-label="Decrease quantity"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
             <input ${location === 'checkout' ? 'readonly' : 'data-cart-quantity'} type="number" min="1" max="${APP_CONFIG.MAX_ITEM_QUANTITY}" value="${item.quantity}" aria-label="Quantity" style="width:${quantityWidth}">
             <button type="button" data-${actionPrefix}-action="increase" aria-label="Increase quantity"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
->>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
           </span>
           <button class="remove-svg-btn" type="button" data-${actionPrefix}-action="remove" aria-label="Remove item"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
         </div>
@@ -3406,11 +3386,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
         .slice(0, 4);
       if (!choices.length) { wrapper.classList.add('hidden'); return; }
       wrapper.classList.remove('hidden');
-<<<<<<< HEAD
-      const compactCards = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
-=======
-      const compactCards = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images?.[0] || '/assets/th_logo.svg?v=mxczt3ql')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
->>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
+      const compactCards = choices.map((product) => `<article class="recommendation-card" data-recommendation-id="${Utils.escapeHTML(product.id)}"><img src="${Utils.escapeHTML(product.images?.[0] || '/assets/th_logo.svg?v=mxc1hbq9')}" alt=""><strong>${Utils.escapeHTML(product.title)}</strong><span>${Utils.formatCurrency(product.actual_price)}</span><button type="button" data-recommendation-action="${isCanvasProduct(product) ? 'choose' : 'add'}">${isCanvasProduct(product) ? 'Choose size' : 'Quick add'}</button></article>`).join('');
       host.innerHTML = isCart
         ? `<h3>Complete the gift</h3><div class="recommendation-row no-scrollbar">${compactCards}</div>`
         : compactCards;
@@ -3480,19 +3456,6 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
         bindScrollArrows(grid);
       });
     });
-<<<<<<< HEAD
-  }
-
-  function handleCartRecommendationNavigation(event) {
-    const card = event.target.closest('.cart-recommendation-grid .product-card[data-product-id]');
-    if (!card || event.target.closest('button')) return;
-    const product = state.products.find((item) => String(item.id) === card.dataset.productId);
-    if (!product) return;
-    const link = event.target.closest('a');
-    if (link) event.preventDefault();
-    executeRouteTransition(productURL(product));
-=======
->>>>>>> 6f680c4 (Fix alternating collection layout and bump asset versions)
   }
 
   function handleRecommendationClick(event) {
@@ -3651,7 +3614,7 @@ const CATALOG_REFRESH_SEED = `${Date.now()}-${Math.random()}`;
 
   function checkoutCompactItemMarkup(item) {
     return `<div style="display: flex; gap: 12px; margin-bottom: 16px; align-items: start;">
-      <img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mxczt3ql')}" alt="" style="width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius-sm); background: var(--beige); flex-shrink: 0; border: 1px solid var(--line);">
+      <img src="${Utils.escapeHTML(item.image || '/assets/th_logo.svg?v=mxc1hbq9')}" alt="" style="width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius-sm); background: var(--beige); flex-shrink: 0; border: 1px solid var(--line);">
       <div style="flex: 1; min-width: 0;">
         <h4 style="margin: 0 0 2px; font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--charcoal); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${Utils.escapeHTML(item.title)}</h4>
         ${item.selectedSize ? `<p style="margin: 0; font-size: 0.7rem; color: var(--muted);">${Utils.escapeHTML(item.selectedSize.label)}${item.orientation ? ` · ${Utils.escapeHTML(item.orientation)}` : ''}</p>` : ''}
